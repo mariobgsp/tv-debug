@@ -18,6 +18,7 @@ a powerful debugging interface — turn it off when you are done.
 | `wallpapers/` | 30 × 1920×1080 JPGs + `captions.txt` with Indonesian captions and credits. |
 | `docs/contact-sheet.jpg` | All 30 wallpapers in one preview. |
 | `CREDITS.md` | Photographer, license, and source link for every image. |
+| `idlix-app/` | IDLIX TV 2.0 — clean Netflix-style Android TV app with ad suppression, continue watching, idle screen and synced subtitles. See [idlix-app/README.md](idlix-app/README.md). |
 
 ## Requirements
 
@@ -129,3 +130,4 @@ The launcher displays those credits on screen when `wallpaper_captions` is on.
 
 The scripts and documentation are MIT (see `LICENSE`). The wallpaper images are
 **not** MIT; they remain under the CC licenses listed in `CREDITS.md`.
+`idlix-app/` is also MIT; the IDLIX name and logo belong to their owner.
