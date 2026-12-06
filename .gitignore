@@ -2,3 +2,4 @@
 *.raw
 tv-screen*.png
 .DS_Store
+.backup/

@@ -1,12 +1,30 @@
-001.jpg	Masjid Hassan II · Casablanca, Maroko · Foto: Milamber's portfolio · CC BY 2.0
-002.jpg	Kubah Shakhrah · Yerusalem · Foto: Diego Delso · CC BY-SA 3.0
-003.jpg	Masjid Biru · Istanbul, Turki · Foto: kallerna · CC BY-SA 4.0
-004.jpg	Masjid Selimiye · Edirne, Turki · Foto: BuhaM · CC BY-SA 4.0
-005.jpg	Masjid Nasir al-Mulk · Shiraz, Iran · Foto: Diego Delso · CC BY-SA 4.0
-006.jpg	Masjid Badshahi · Lahore, Pakistan · Foto: Romero Maia · CC BY-SA 4.0
-007.jpg	Masjid Jama · Delhi, India · Foto: Jakub Hałun · CC BY-SA 4.0
-008.jpg	Masjid Baiturrahman · Banda Aceh · Foto: Si_Gam · CC BY-SA 3.0
-009.jpg	Masjid Sumatera Barat · Padang · Foto: Undeka 11 · CC BY-SA 4.0
-010.jpg	Mezquita Córdoba · Spanyol · Foto: Jose María Ligero Loarte · CC BY-SA 4.0
-011.jpg	Masjid Agung Djenné · Mali · Foto: BluesyPete · CC BY-SA 3.0
-012.jpg	Masjid Kul Sharif · Kazan, Rusia · Foto: Mike1979 Russia · CC BY-SA 3.0
+001.jpg	Masjid 99 Kubah · Makassar, Sulawesi Selatan · Foto: Volstand · CC BY-SA 4.0
+002.jpg	Masjid Raya Baiturrahman · Banda Aceh, Aceh · Foto: Dicky Herlambang · CC0
+003.jpg	Masjid Agung Surakarta · Surakarta, Jawa Tengah · Foto: Hanan Wahid · CC BY-SA 4.0
+004.jpg	Masjid Menara Kudus · Kudus, Jawa Tengah · Foto: PL09Puryono · CC0
+005.jpg	Masjid Agung Demak · Demak, Jawa Tengah · Foto: DARMAS BS 9 · CC BY-SA 4.0
+006.jpg	Masjid Agung Sanana · Kepulauan Sula, Maluku Utara · Foto: Government of Indonesia · Public domain
+007.jpg	Masjid Agung Al-Anwar · Marabahan, Kalimantan Selatan · Foto: Marwan Mohamad · CC BY-SA 4.0
+008.jpg	Masjid Sumatera Barat · Padang · Foto: Undeka 11 · CC BY-SA 4.0
+009.jpg	Masjid Mujahidin · Pontianak, Kalimantan Barat · Foto: baka_neko_baka · CC BY 2.0
+010.jpg	Islamic Center Hubbul Wathon · Mataram, Nusa Tenggara Barat · Foto: Ar09 · CC BY-SA 4.0
+011.jpg	Masjid Agung Al-Marhamah · Gorontalo · Foto: Marwan Mohamad · CC BY-SA 4.0
+012.jpg	Masjid Agung Cianjur · Jawa Barat · Foto: Afrogindahood · CC BY-SA 4.0
+013.jpg	Masjid Hassan II · Casablanca, Maroko · Foto: Milamber's portfolio · CC BY 2.0
+014.jpg	Kubah Shakhrah · Yerusalem · Foto: Diego Delso · CC BY-SA 3.0
+015.jpg	Masjid Biru · Istanbul, Turki · Foto: kallerna · CC BY-SA 4.0
+016.jpg	Masjid Selimiye · Edirne, Turki · Foto: BuhaM · CC BY-SA 4.0
+017.jpg	Masjid Nasir al-Mulk · Shiraz, Iran · Foto: Diego Delso · CC BY-SA 4.0
+018.jpg	Masjid Badshahi · Lahore, Pakistan · Foto: Romero Maia · CC BY-SA 4.0
+019.jpg	Masjid Jama · Delhi, India · Foto: Jakub Hałun · CC BY-SA 4.0
+020.jpg	Mezquita Córdoba · Spanyol · Foto: Jose María Ligero Loarte · CC BY-SA 4.0
+021.jpg	Masjid Agung Djenné · Mali · Foto: BluesyPete · CC BY-SA 3.0
+022.jpg	Masjid Kul Sharif · Kazan, Rusia · Foto: Mike1979 Russia · CC BY-SA 3.0
+023.jpg	Masjid Agung Sultan Qaboos · Muscat, Oman · Foto: Riyadh Al Balushi · CC BY 2.0
+024.jpg	Masjid Agung Sultan Qaboos · Muscat, Oman · Foto: Mostafameraji · CC BY-SA 4.0
+025.jpg	Masjid Koutoubia · Marrakesh, Maroko · Foto: Baca12 · CC BY-SA 4.0
+026.jpg	Masjid Shah · Isfahan, Iran · Foto: Amir Pashaei · CC BY-SA 4.0
+027.jpg	Hagia Sophia · Istanbul, Turki · Foto: Arild Vågen · CC BY-SA 3.0
+028.jpg	Masjid Faisal · Islamabad, Pakistan · Foto: Moazam Azeem · CC BY-SA 4.0
+029.jpg	Masjid Çamlıca · Istanbul, Turki · Foto: A.jobs02 · CC BY-SA 4.0
+030.jpg	Masjid Selimiye · Edirne, Turki · Foto: Hamdigumus · CC0

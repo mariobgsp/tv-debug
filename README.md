@@ -15,8 +15,8 @@ a powerful debugging interface — turn it off when you are done.
 | `scripts/connect.sh` | Connect to the TV over ADB (port 5555 by default). |
 | `scripts/tv-debug.sh` | Read-only health check: identity, storage, memory, Wi-Fi, CPU, processes, crash buffer, logcat, thermals, screenshot. |
 | `scripts/push-wallpapers.sh` | Back up the TV's wallpaper folder, push this pack, restart Home. |
-| `wallpapers/` | 12 × 1920×1080 JPGs + `captions.txt` with Indonesian captions and credits. |
-| `docs/contact-sheet.jpg` | All 12 wallpapers in one preview. |
+| `wallpapers/` | 30 × 1920×1080 JPGs + `captions.txt` with Indonesian captions and credits. |
+| `docs/contact-sheet.jpg` | All 30 wallpapers in one preview. |
 | `CREDITS.md` | Photographer, license, and source link for every image. |
 
 ## Requirements
@@ -98,10 +98,11 @@ with one caption per file in `captions.txt`:
 001.jpg<TAB>Name · Location · Foto: Author · License
 ```
 
-This pack is 12 images, all **1920×1080**, cropped to 16:9 and saved as JPEG q88.
-The pack that came with the TV mixed 1600×900 files and several soft images, which
-is why some backgrounds looked blurry when scaled. The new set is sharp on the TV's
-1280×720 panel.
+This pack is 30 images — **12 Indonesian and 18 international** — all **1920×1080**,
+cropped to 16:9 and saved as JPEG q88. The first 12 are Indonesian mosques; the
+remaining 18 are international icons. The pack that came with the TV mixed
+1600×900 files and several soft images, which is why some backgrounds looked blurry
+when scaled. The new set is sharp on the TV's 1280×720 panel.
 
 Rotation is controlled by the launcher's `config.json`:
 
