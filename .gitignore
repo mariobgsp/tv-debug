@@ -1,0 +1,4 @@
+*.log
+*.raw
+tv-screen*.png
+.DS_Store
