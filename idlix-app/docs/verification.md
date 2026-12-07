@@ -1,9 +1,130 @@
-# Verification — IDLIX TV 2.0
+# Verification — IDLIX TV
+
+## 3.0 (2026-12-07)
+
+Device: Polytron POLYTRON2K, Android 11, 1280×720, ADB 1.0.41, WebView
+158.0.8127.92, connected at `<tv-ip>:5555`.
+
+### Build
+
+```
+$ ./scripts/build.sh
+APK: build/IDLIX-TV-3.0.0.apk
+-rw-r--r-- 98K  build/IDLIX-TV-3.0.0.apk
+sha256: 299d3a6987f0e4d32458b319bd33949909c0f1399890eddf66f06af13788e1b8
+
+$ aapt2 dump badging build/IDLIX-TV-3.0.0.apk | head -1
+package: name='tv.idlix.tv' versionCode='3' versionName='3.0.0'
+sdkVersion:'23' targetSdkVersion:'34'
+```
+
+### Install over 2.0 (data kept)
+
+```
+$ adb install -r build/IDLIX-TV-3.0.0.apk
+Success
+
+$ adb shell dumpsys package tv.idlix.tv | grep -E 'versionCode|versionName|firstInstallTime|flags='
+versionCode=3 minSdk=23 targetSdk=34
+versionName=3.0.0
+flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+
+$ adb shell run-as tv.idlix.tv id
+run-as: package not debuggable: tv.idlix.tv
+$ adb shell 'cat /proc/net/unix | grep webview_devtools_remote'
+(no output)
+```
+
+`firstInstallTime` stayed at `2026-12-06 21:43:53` through the debug and release
+updates, so the 2.0 `SharedPreferences` watch history survived.
+
+### Local browse UI
+
+The release UI is served from `https://z3.idlixku.com/__idlix_tv__/` by
+`shouldInterceptRequest`; assets are the APK's `assets/ui/` files. The local page
+fetches the site's JSON same-origin. On the TV:
+
+```json
+{
+  "url": "https://z3.idlixku.com/__idlix_tv__/#/home",
+  "inner": [961, 541],
+  "visual": [961.5, 540.8],
+  "dpr": 1.33125,
+  "hero": { "height": 335.0 },
+  "continue": { "top": 288.0, "bottom": 499.0 },
+  "gridColumns": 4
+}
+```
+
+The viewport meta is `width=device-width`; the old `width=1280` made the layout
+viewport 1280×720 while the visual viewport was 961×541, clipping the rows and
+breaking focus scrolling. Fixed in this build.
+
+Screens:
+
+- Home: billboard + “Lanjut Nonton” + `Film Pilihan` / Trending rows.
+- Film list: `/api/movies?page=1&limit=24` → 24 cards in 6×4, pagination to
+  `/api/movies?page=2` verified.
+- Serial list: `/api/series?page=1&limit=24` → 24 cards, 5,221 titles.
+- Detail: `/api/movies/{slug}` and `/api/series/{slug}`; series seasons load
+  `/api/series/{slug}/season/{n}`. Example: Loki, 2 seasons, 6 episodes in S1.
+- Search: `loki` → `851 hasil`, 20 cards, first result `Loki`; Back closes the
+  IME and Down focuses the first result.
+- Idle: `IdlixUI.showIdle()` → `19:40`, `Senin, 7 Desember`,
+  `V (2026)`, `1:15 / 2:40:27`.
+
+### Playback handoff
+
+Continue card for `V (2026)` at 1:14:
+
+```json
+{
+  "url": "https://z3.idlixku.com/movie/v-2026",
+  "watch": true,
+  "content": { "id": "movie/v-2026", "kind": "movie" },
+  "videos": [{
+    "src": "blob:https://z3.idlixku.com/...",
+    "dur": 9627.208,
+    "paused": false,
+    "muted": false,
+    "volume": 1,
+    "t": 291
+  }],
+  "cues": 2774,
+  "cc": "Kerugiannya masih dihitung.",
+  "shield": ""
+}
+```
+
+- The site's Play action was clicked automatically after hydration, the ad
+  shield covered the gate, and the main video started unmuted. The programmatic
+  click starts muted; `tv.js` now unmutes the main video (ad videos excluded).
+- Back paused/muted the video, saved progress, and returned to the local UI. A
+  Loki episode test left the history at `34.18 s`; it was still `34.18 s` 12 s
+  after Back, proving the BFCache page is not playing in the background.
+- One episode test (`My Wife's Gunslinger God`) made the site's own player
+  navigate to `Loki S1E1`; that is the site's fallback behavior. Back still
+  returned to the app and stopped the video.
+- The test history was restored afterwards (only `V (2026)` at 74.5 s), so the
+  TV was left with the pre-test continue state.
+
+### Known limits
+
+- The site gate/preroll can take 30–60 s on this TV before the main stream
+  starts; the panel shows the IDLIX shield, never the ad.
+- The player page still loads the site's Next.js bundle at playback time. Only
+  browsing is local.
+- The system TV IME handles search input; Back closes it, then Down enters the
+  results.
+- A site-side fallback can change the title of an unavailable episode; the
+  local UI and Back behavior are unchanged.
+
+## 2.0 (2026-12-06)
 
 Device: Polytron POLYTRON2K, Android 11, 1280×720, ADB 1.0.41, connected at
 `<tv-ip>:5555`. Test/build: 2026-12-06.
 
-## 1. Old app removed, new app installed
+### 1. Old app removed, new app installed
 
 Before removal the TV had the original 1.0 wrapper:
 
@@ -30,7 +151,7 @@ package:tv.idlix.tv
 (watch history) instead of reinstalling it. The temporary probe package used
 during development (`tv.idlix.probe`) is uninstalled.
 
-## 2. Build artifact
+### 2. Build artifact
 
 ```
 $ ./scripts/build.sh
@@ -60,7 +181,7 @@ $ adb shell 'cat /proc/net/unix | grep webview_devtools_remote'
 The APK contains `assets/tv.css`, `assets/tv.js`, `classes.dex`, the TV banner
 and the five launcher icon densities.
 
-## 3. Playback, ad suppression, subtitles
+### 3. Playback, ad suppression, subtitles
 
 A debuggable build of the same `app/assets` was used for Chrome-DevTools
 inspection; the ad, subtitle, progress, idle and player code paths are unchanged
@@ -124,7 +245,7 @@ Subtitle offset is persisted per content id and exposed to the remote:
 { "offset": 0 }
 ```
 
-## 4. Continue watching
+### 4. Continue watching
 
 After sampling the film to 1:14, the home page had a native row with the right
 path, poster and progress:
@@ -160,7 +281,7 @@ Episode parsing was checked separately without starting playback:
 
 Screenshot: `docs/screenshots/continue-watching.jpg`.
 
-## 5. Idle screen
+### 5. Idle screen
 
 Triggered manually in the debug build (`window.IdlixTV.showIdle()`); when idle
 for 3 minutes it fires by itself. State:
@@ -178,7 +299,7 @@ for 3 minutes it fires by itself. State:
 The a11y/remote path is: any key hides `#idlix-idle`, then the normal spatial
 navigation resumes. Screenshot: `docs/screenshots/idle-screen.jpg`.
 
-## 6. Remote/navigation checks
+### 6. Remote/navigation checks
 
 - Focus starts on the hero “Tonton” button on the home page.
 - `Down` → “Lanjut Nonton” card → `Down` → first row card; `Up` returns to the
@@ -190,7 +311,7 @@ navigation resumes. Screenshot: `docs/screenshots/idle-screen.jpg`.
   active and adjust subtitle offset.
 - The header tucks away after scrolling and returns when focus enters the nav.
 
-## Known limits
+### Known limits
 
 - The TV’s own launcher screensaver can still take over after the system idle
   timeout; the app’s idle screen appears first while the app is in front.

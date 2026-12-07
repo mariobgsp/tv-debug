@@ -112,7 +112,8 @@
     nextUrl: '',
     controlsUntil: 0,
     playerTitle: null,
-    prevFocus: null
+    prevFocus: null,
+    autoUnmute: false
   };
 
   // ---------------------------------------------------------------- bridge
@@ -476,6 +477,24 @@
     tryResume(v);
     // Main video has metadata: the ad (if any) is over.
     if (S.adShield) S.adShield.classList.remove('is-on');
+    tryAutoUnmute(v);
+  }
+
+  // Autoplay is a programmatic click, so the site starts the film muted.
+  // Unmute the main video once, and again after the player settles.
+  function tryAutoUnmute(v) {
+    if (!S.autoUnmute || !v || isAdVideo(v)) return;
+    S.autoUnmute = false;
+    var apply = function () {
+      try {
+        if (!v.isConnected) return;
+        v.muted = false;
+        if (!v.volume) v.volume = 1;
+      } catch (e) {}
+    };
+    apply();
+    setTimeout(apply, 1200);
+    setTimeout(apply, 3200);
   }
 
   function tryResume(v) {
@@ -569,6 +588,7 @@
     if (on) {
       applyWatchLayout();
       if (N) { try { N.setPlayerActive(true); } catch (e) {} }
+      if (N && N.clearPendingPlay) { try { N.clearPendingPlay(); } catch (e) {} }
       try { window.scrollTo(0, 0); } catch (e) {}
       S.playerActiveAt = now();
     } else {
@@ -1514,6 +1534,7 @@
       cleanAds();
       armIdle();
       setTimeout(focusInitial, 700);
+      autoplayPending();
     }, 350);
   }
 
@@ -1550,6 +1571,29 @@
   }
 
   // ---------------------------------------------------------------- boot
+
+  // The local UI sets a native flag right before navigating to the site page.
+  // Keep clicking the site's Play action until the player reports watch mode;
+  // the page can be a SPA route and take a few seconds to hydrate.
+  function autoplayPending() {
+    if (!N || typeof N.isPendingPlay !== 'function' || !N.isPendingPlay()) return;
+    if (S.watch) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      if (!N || !N.isPendingPlay || !N.isPendingPlay() || S.watch) {
+        clearInterval(timer);
+        return;
+      }
+      var btn = $('button[aria-label="Play"], [aria-label="Play"]');
+      if (!btn) btn = $('.hero-actions a.btn-gradient, .hero-actions a, .hero-actions button');
+      if (!btn) btn = $('.content-action-btn');
+      if (btn) {
+        S.autoUnmute = true;
+        try { btn.click(); } catch (e) {}
+      }
+      if (++tries > 60) clearInterval(timer);
+    }, 500);
+  }
 
   function boot() {
     blockPopups();
@@ -1621,8 +1665,6 @@
         if (S.idleVisible) { hideIdle(); return true; }
         if (S.next) { hideNext(); return true; }
         if (S.watch) {
-          var close = $('.hero-player-titlebar button[aria-label="Tutup pemutar"]');
-          if (close) { try { close.click(); } catch (e) {} return true; }
           var menu = $('.shaka-overflow-menu');
           if (menu && getComputedStyle(menu).display !== 'none') {
             try {
@@ -1630,6 +1672,22 @@
             } catch (e) {}
             return true;
           }
+          // v3: the local UI is behind the site player; leave the whole site
+          // page instead of showing its heavy detail page again. Pause first:
+          // the page can stay in the WebView back/forward cache, and a hidden
+          // video would otherwise keep playing audio and saving progress.
+          try {
+            $$('video').forEach(function (v) {
+              try { v.pause(); v.muted = true; } catch (e) {}
+            });
+            saveNow();
+          } catch (e) {}
+          if (N && N.playerClosedByBack) {
+            try { N.playerClosedByBack(); } catch (e) {}
+            return true;
+          }
+          var close = $('.hero-player-titlebar button[aria-label="Tutup pemutar"]');
+          if (close) { try { close.click(); } catch (e) {} return true; }
           setWatch(false);
           return true;
         }
@@ -1662,6 +1720,7 @@
       }
     }, 2500);
 
+    autoplayPending();
     log('IDLIX TV ' + VERSION + ' booted at ' + location.href);
   }
 

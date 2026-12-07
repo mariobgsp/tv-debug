@@ -18,7 +18,7 @@ a powerful debugging interface — turn it off when you are done.
 | `wallpapers/` | 30 × 1920×1080 JPGs + `captions.txt` with Indonesian captions and credits. |
 | `docs/contact-sheet.jpg` | All 30 wallpapers in one preview. |
 | `CREDITS.md` | Photographer, license, and source link for every image. |
-| `idlix-app/` | IDLIX TV 2.0 — clean Netflix-style Android TV app with ad suppression, continue watching, idle screen and synced subtitles. See [idlix-app/README.md](idlix-app/README.md). |
+| `idlix-app/` | IDLIX TV 3.0 — light local browse UI (vanilla JS, site API) plus the site player only for playback; ad suppression, continue watching, idle screen and synced subtitles. See [idlix-app/README.md](idlix-app/README.md). |
 
 ## Requirements
 

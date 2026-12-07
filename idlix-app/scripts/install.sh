@@ -6,7 +6,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-APK="${APK:-$ROOT/build/IDLIX-TV-2.0.0.apk}"
+APK="${APK:-$ROOT/build/IDLIX-TV-3.0.0.apk}"
 FRESH=0
 DEVICE=""
 

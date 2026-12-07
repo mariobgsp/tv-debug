@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
             "https://idlix.com"
     };
 
+    /** Local UI served under the site origin so /api calls stay same-origin. */
+    private static final String UI_PREFIX = "/__idlix_tv__/";
+
     private static final String[] BLOCKED_HOSTS = {
             "googletagmanager.com",
             "google-analytics.com",
@@ -79,6 +82,12 @@ public class MainActivity extends Activity {
     private static final String SKIP_SCRIPT =
             "(function(){try{return !!(window.IdlixTV&&window.IdlixTV.handleBack&&window.IdlixTV.handleBack())}catch(e){return false}})()";
 
+    private static final String UI_BACK_SCRIPT =
+            "(function(){try{return !!(window.IdlixUI&&window.IdlixUI.handleBack&&window.IdlixUI.handleBack())}catch(e){return false}})()";
+
+    private static final String PAUSE_SCRIPT =
+            "(function(){try{document.querySelectorAll('video').forEach(function(v){try{v.pause();v.muted=true;}catch(e){}})}catch(e){}})()";
+
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private FrameLayout root;
@@ -99,6 +108,7 @@ public class MainActivity extends Activity {
     private boolean pageLoaded = false;
     private long splashShownAt = 0;
     private String lastUrl = "";
+    private String uiBase = MIRRORS[0] + UI_PREFIX;
 
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -122,11 +132,24 @@ public class MainActivity extends Activity {
         buildWebView();
         buildSplash();
         buildFullscreenLayer();
+        bridge.setUiReadyCallback(new Runnable() {
+            @Override
+            public void run() {
+                hideSplashSoon();
+            }
+        });
+        bridge.setPlayerBackCallback(new Runnable() {
+            @Override
+            public void run() {
+                returnToUi();
+            }
+        });
 
         splashShownAt = System.currentTimeMillis();
         String start = store.getLastMirror();
         if (start == null || start.isEmpty()) start = MIRRORS[0];
-        lastUrl = start + "/";
+        uiBase = mirrorRoot(start) + UI_PREFIX;
+        lastUrl = uiBase;
         web.loadUrl(lastUrl);
     }
 
@@ -160,7 +183,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         String ua = s.getUserAgentString();
         if (ua != null && !ua.contains("IDLIXTV")) {
-            s.setUserAgentString(ua + " IDLIXTV/2.0");
+            s.setUserAgentString(ua + " IDLIXTV/3.0");
         }
 
         CookieManager cookies = CookieManager.getInstance();
@@ -188,6 +211,7 @@ public class MainActivity extends Activity {
                 pageLoaded = false;
                 if (!url.startsWith("http")) return;
                 progressLine.setVisibility(View.VISIBLE);
+                if (isSitePage(url)) showPlayerSplash();
             }
 
             @Override
@@ -198,6 +222,11 @@ public class MainActivity extends Activity {
                 progressLine.setVisibility(View.GONE);
                 if (url == null || !url.startsWith("http")) {
                     showError("Halaman tidak bisa dimuat.");
+                    return;
+                }
+                if (isUiUrl(url)) {
+                    bridge.clearPendingPlay();
+                    hideSplashSoon();
                     return;
                 }
                 Uri uri = Uri.parse(url);
@@ -244,6 +273,9 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (isUiAsset(uri)) {
+                    return serveUiAsset(uri);
+                }
                 String host = uri.getHost();
                 if (host != null && isBlockedHost(host.toLowerCase(Locale.US))) {
                     return emptyResponse();
@@ -444,6 +476,17 @@ public class MainActivity extends Activity {
         }, delay);
     }
 
+    private void showPlayerSplash() {
+        if (splash == null) return;
+        splashShownAt = System.currentTimeMillis();
+        splash.animate().cancel();
+        splash.setAlpha(1f);
+        splash.setVisibility(View.VISIBLE);
+        splashProgress.setVisibility(View.VISIBLE);
+        splashStatus.setText("Menyiapkan pemutar…");
+        splashRetry.setVisibility(View.GONE);
+    }
+
     private void showError(String message) {
         if (splash == null) return;
         splash.setVisibility(View.VISIBLE);
@@ -461,7 +504,7 @@ public class MainActivity extends Activity {
         splashShownAt = System.currentTimeMillis();
         mirrorIndex = 0;
         mirrorFailures = 0;
-        web.loadUrl(MIRRORS[0] + "/");
+        web.loadUrl(uiBase);
     }
 
     private void retryMirror(Uri failed) {
@@ -493,15 +536,63 @@ public class MainActivity extends Activity {
             if (customViewCallback != null) customViewCallback.onCustomViewHidden();
             return;
         }
+        if (web == null) {
+            finish();
+            return;
+        }
+        String url = web.getUrl();
+        if (url != null && isUiUrl(url)) {
+            web.evaluateJavascript(UI_BACK_SCRIPT, new android.webkit.ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    if ("true".equals(value)) return;
+                    finish();
+                }
+            });
+            return;
+        }
         web.evaluateJavascript(SKIP_SCRIPT, new android.webkit.ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 boolean handled = "true".equals(value);
                 if (handled) return;
-                if (web.canGoBack()) web.goBack();
-                else finish();
+                returnToUi();
             }
         });
+    }
+
+    /** Pop back to the last local-UI history entry, skipping any site pages. */
+    private void returnToUi() {
+        if (web == null) return;
+        bridge.clearPendingPlay();
+        // The site page can survive in the back/forward cache. Stop its media
+        // before navigating so audio never plays behind the local UI.
+        web.evaluateJavascript(PAUSE_SCRIPT, null);
+        int delta = Integer.MIN_VALUE;
+        try {
+            android.webkit.WebBackForwardList list = web.copyBackForwardList();
+            if (list != null) {
+                int current = list.getCurrentIndex();
+                for (int i = current - 1; i >= 0; i--) {
+                    android.webkit.WebHistoryItem item = list.getItemAtIndex(i);
+                    String url = item == null ? null : item.getUrl();
+                    if (isUiUrl(url)) {
+                        delta = i - current;
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        final int backDelta = delta;
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) return;
+                if (backDelta != Integer.MIN_VALUE) web.goBackOrForward(backDelta);
+                else web.loadUrl(uiBase);
+            }
+        }, 120);
     }
 
     @Override
@@ -595,6 +686,82 @@ public class MainActivity extends Activity {
                 || host.endsWith(".idlixian.com")
                 || host.equals("idlixku.com")
                 || host.endsWith(".idlixku.com");
+    }
+
+    private String mirrorRoot(String mirror) {
+        try {
+            Uri uri = Uri.parse(mirror);
+            String host = uri.getHost();
+            // The API lives on the z* hosts; idlix.com/idlixian.com are
+            // redirect fronts and would make /api a cross-origin call.
+            if (host != null && isSiteUri(uri) && host.toLowerCase(Locale.US).endsWith(".idlixku.com")) {
+                return uri.getScheme() + "://" + host;
+            }
+        } catch (Exception ignored) {
+        }
+        return MIRRORS[0];
+    }
+
+    private boolean isUiUrl(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        String path = uri.getPath();
+        return isSiteUri(uri) && path != null && path.startsWith(UI_PREFIX);
+    }
+
+    private boolean isSitePage(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        if (!isSiteUri(uri)) return false;
+        String path = uri.getPath();
+        if (path == null) return false;
+        return !path.startsWith(UI_PREFIX) && !path.startsWith("/api/");
+    }
+
+    private boolean isUiAsset(Uri uri) {
+        if (uri == null) return false;
+        if (!isSiteUri(uri)) return false;
+        String path = uri.getPath();
+        return path != null && path.startsWith(UI_PREFIX);
+    }
+
+    private WebResourceResponse serveUiAsset(Uri uri) {
+        String path = uri.getPath();
+        if (path == null) return notFoundResponse();
+        String rel = path.substring(UI_PREFIX.length());
+        if (rel.isEmpty()) rel = "index.html";
+        if (rel.contains("..") || rel.startsWith("/")) return notFoundResponse();
+        String mime = mimeType(rel);
+        boolean text = mime.startsWith("text/") || mime.contains("javascript")
+                || mime.contains("json") || mime.contains("svg");
+        try {
+            java.io.InputStream in = getAssets().open("ui/" + rel);
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            headers.put("Access-Control-Allow-Origin", "*");
+            return new WebResourceResponse(mime, text ? "utf-8" : null, 200, "OK", headers, in);
+        } catch (Exception e) {
+            return notFoundResponse();
+        }
+    }
+
+    private WebResourceResponse notFoundResponse() {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private String mimeType(String name) {
+        String lower = name.toLowerCase(Locale.US);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".js")) return "application/javascript";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        return "application/octet-stream";
     }
 
     private boolean isLocalScheme(Uri uri) {

@@ -1,21 +1,54 @@
-# IDLIX TV 2.0
+# IDLIX TV 3.0
 
-A clean, Netflix-style Android TV shell for the IDLIX web app. Built for a
-Polytron POLYTRON2K (MediaTek MT5867, Android 11, 1280×720, 1.4 GB RAM), but it
-runs on any Android TV with a modern WebView.
+A light Android TV client for IDLIX. **Browsing no longer renders the site's
+Next.js app**: a local vanilla-JS UI reads the site's own JSON API, and the real
+site page is opened only for playback, where its gate, preroll and Shaka player
+already work.
 
-The old `tv.idlix.tv` 1.0 wrapper (41 KB WebView + `ads.js`) was removed from
-the TV and replaced by this app (same package name, version 2.0.0, new signing
-key). The old app is kept out of this folder on purpose; this is a from-scratch
-implementation.
+Built for a Polytron POLYTRON2K (MediaTek MT5867, Android 11, 1280×720, 1.4 GB
+RAM), but it runs on any Android TV with a modern WebView.
 
 | | |
 |---|---|
 | Package | `tv.idlix.tv` |
-| Version | 2.0.0 (versionCode 2) |
-| APK | `build/IDLIX-TV-2.0.0.apk` (~80 KB) |
+| Version | 3.0.0 (versionCode 3) |
+| APK | `build/IDLIX-TV-3.0.0.apk` (~98 KB) |
 | Min / target | API 23 / API 34 |
-| Built with | JDK 17, Android SDK 34, `aapt2` + `d8` + `apksigner` (no Gradle) |
+| Built with | JDK 17, Android SDK 34, `aapt2` + `d8` + `apksigner` (no Gradle/AndroidX) |
+| Runtime | Java 8 + one WebView; local UI is plain HTML/CSS/JS (no framework) |
+
+## Why 3.0
+
+2.0 loaded the full IDLIX site in the WebView and injected a TV shell over it.
+On this TV that means the site's Next.js runtime, ~1.3 MB of JavaScript, ~485 KB
+of CSS, React re-renders and the site's DOM on every screen — before the app's
+own focus code. The D-pad felt stiff even when the player itself was fine.
+
+3.0 splits the job:
+
+- **Browse locally.** Home, Film, Serial, search, movie/series detail and
+  episode lists are rendered from `z3.idlixku.com/api` by a small local UI. No
+  React, no Next.js, no ad DOM, no web fonts.
+- **Play on the site.** Pressing Play navigates the same WebView to the real
+  `/movie/...` or `/series/.../episode/...` page. The site's Turnstile gate,
+  7-second preroll, ad handshake and Shaka player stay exactly as the site
+  implements them; the app only injects the existing ad shield, watch layout,
+  subtitle renderer and watch-progress bridge.
+- **Return locally.** Back from the player pauses/mutes the site video, pops
+  past the site page and returns to the local UI. The site page cannot keep
+  playing audio from the WebView back/forward cache.
+
+The local UI is served under the site origin
+(`https://z3.idlixku.com/__idlix_tv__/`) by `shouldInterceptRequest`, so
+`fetch('/api/...')` is same-origin with the WebView's cookies and user agent.
+
+```
+local UI (assets/ui) ── fetch /api ──> z3.idlixku.com/api
+        │
+        └─ Play ─> site page in the same WebView
+                     └─ injected tv.css/tv.js: shield, watch layout,
+                        subtitles, progress, idle, ad suppression
+```
 
 ## Screenshots
 
@@ -23,47 +56,51 @@ implementation.
 |---|---|
 | ![Home](docs/screenshots/home.jpg) | ![Continue](docs/screenshots/continue-watching.jpg) |
 
-| Idle screen | Detail page |
+| Series detail + episodes | Search |
 |---|---|
-| ![Idle](docs/screenshots/idle-screen.jpg) | ![Detail](docs/screenshots/detail-play.jpg) |
+| ![Detail](docs/screenshots/detail-play.jpg) | ![Search](docs/screenshots/search.jpg) |
 
-| Pre-roll replaced by a clean loading shield | Custom subtitles |
+| Site player + custom subtitles | Idle screen |
 |---|---|
-| ![Ad shield](docs/screenshots/ad-shield.jpg) | ![Subtitles](docs/screenshots/player-subtitles.jpg) |
+| ![Player](docs/screenshots/player-subtitles.jpg) | ![Idle](docs/screenshots/idle-screen.jpg) |
+
+| Player gate replaced by the IDLIX shield |
+|---|
+| ![Ad shield](docs/screenshots/ad-shield.jpg) |
 
 ## What it does
 
-- **No ads on screen.** Sponsor cards, the “Sponsor Taruhan Resmi” player
-  titlebar, popunders, ad iframes, chat widgets and analytics are removed by
-  CSS, DOM cleanup and native request blocking. Pre-roll/mid-roll video ads are
-  muted, skipped and covered by a black IDLIX loading shield, so the ad frame is
-  never shown. The AdinPlay/asia9sports handshake is deliberately not blocked;
-  blocking it makes the main film stall (the old app hit the same wall).
-- **Netflix-TV layout.** Full-height billboard, one accent colour (`#e50914`),
-  10-foot type scale, rounded cards, clean rows, focus rings, header that tucks
-  away when scrolling, and a custom D-pad spatial-navigation layer so the remote
-  moves between rows predictably.
-- **Continue watching.** Movies and series episodes are stored locally in
-  `SharedPreferences` with title, season/episode, artwork, position and
-  duration. Episodes are grouped by series (latest episode wins), the row sits
-  directly under the billboard, and playback resumes automatically with a
-  “Melanjutkan dari …” toast.
-- **Idle screen.** After 3 minutes without input (90 s while a video is paused)
-  the app shows a full-screen ambient screen: rotating TMDB backdrops, IDLIX
-  TELEVISION wordmark, clock, Indonesian date, and the last unfinished title
-  with its progress. Any remote key returns to the app.
-- **Subtitles with zero built-in delay.** The site’s VTT is fetched from the
-  active subtitle request, parsed locally, and drawn at
-  `video.currentTime + offset` every video frame (`requestVideoFrameCallback`,
-  falling back to `requestAnimationFrame`). It does not wait for Shaka’s
-  lower-frequency `timeupdate` repaint, and all CSS transitions/animations on
-  subtitle elements are disabled. Default offset is 0. `CH+`/`CH-`,
-  `PageUp`/`PageDown`, the red/green colour keys, or `[`/`]` on a keyboard nudge
-  the offset by 250 ms; the value is persisted per movie/episode.
-- **Practical TV behaviour.** Landscape lock, immersive fullscreen, keep-screen
-  on while foreground, back closes the player or the idle screen, WebView
-  process-crash recovery, and mirror fallback (z3 → z2 → z1 → idlixian →
-  idlix.com).
+- **Local home.** Featured billboard, “Lanjut Nonton” row from local history,
+  then the curated rows from `/api/homepage`. Cards, titles, ratings, quality,
+  season counts, episode stills.
+- **Film / Serial lists.** `/api/movies?page=N` and `/api/series?page=N`, 24
+  per page, pagination, and the same focus model.
+- **Search.** `/api/search?q=...`, 4-column result grid. The TV keyboard opens
+  on the search view; Back closes it, Down moves into the results.
+- **Detail.** Movie/series hero, metadata, overview, Play. Series detail loads
+  seasons and episode stills from `/api/series/{slug}/season/{n}`, resumes the
+  last watched season, and plays any episode directly.
+- **Playback handoff.** The local UI sets a native “pending play” flag, opens
+  the site page and the injected `tv.js` clicks the site's Play action once the
+  page has hydrated. Because a programmatic click starts the film muted, the
+  app unmutes the main video after it starts (never the ad).
+- **Back from playback.** One Back press pauses and mutes every video, saves
+  progress, and returns to the last local-UI page (not the site's detail page).
+- **No ads on screen.** The existing `tv.css`/`tv.js` still hides sponsor cards,
+  the sponsor player titlebar, popunders, ad iframes and analytics; pre-roll
+  video is muted/skipped and covered by the IDLIX loading shield. The
+  AdinPlay/asia9sports handshake is deliberately not blocked (blocking it
+  stalls the main film).
+- **Subtitles with zero built-in delay.** The site's VTT is fetched, parsed and
+  drawn at `video.currentTime + offset` on the next video frame. `CH+`/`CH-`,
+  `PageUp`/`PageDown`, the red/green keys or `[`/`]` nudge the offset by 250 ms;
+  the value is persisted per movie/episode.
+- **Continue watching.** Watch history stays in `SharedPreferences` (the same
+  store as 2.0, so an update keeps it). Movies and episodes are grouped by
+  series; playback resumes automatically with a “Melanjutkan dari …” toast.
+- **Idle screen.** After 3 minutes without input, a local ambient screen shows
+  the clock, Indonesian date, last unfinished title and progress. Any key
+  returns to the UI.
 
 ## Build
 
@@ -83,11 +120,11 @@ The default password is `idlix-tv-2026` and can be overridden with
 ## Install
 
 ```bash
-# First install replaces the old tv.idlix.tv (different key):
-./scripts/install.sh --fresh 192.168.0.50
-
-# Later updates keep watch history:
+# Update 2.0 or an earlier 3.0 build; watch history is kept:
 ./scripts/install.sh 192.168.0.50
+
+# First install replacing a differently signed app:
+./scripts/install.sh --fresh 192.168.0.50
 ```
 
 The port is optional; `:5555` is appended. The TV must have ADB debugging on and
@@ -97,16 +134,17 @@ the “Allow USB debugging?” prompt accepted.
 
 | Key | Action |
 |---|---|
-| D-pad | Move focus between nav, billboard and rows |
-| OK / Enter | Activate focused item; play/pause inside the player |
-| Left / Right | Seek ±10 s inside the player |
-| Up / Down | Show player controls, then move between them |
-| Back | Close idle screen → close player → previous page → exit |
+| D-pad | Move focus between nav, hero, rows, grids and episodes |
+| OK / Enter | Open the focused item; play/pause inside the player |
+| Back (local UI) | Close search keyboard / previous page / exit |
+| Back (player) | Pause, mute, save progress and return to the local UI |
+| Left / Right (player) | Seek ±10 s inside the player |
+| Up / Down (player) | Show player controls, then move between them |
 | `CH+` / `CH-` or `PageUp` / `PageDown` | Subtitle offset −/+ 250 ms |
 | Red / Green colour keys | Subtitle offset −/+ 250 ms |
 | `[` / `]` (keyboard) | Subtitle offset −/+ 250 ms |
 
-The site’s own subtitle menu (`CC` inside the player) still selects the language
+The site's own subtitle menu (`CC` inside the player) still selects the language
 and turns subtitles on/off; the custom renderer obeys that state.
 
 ## Layout
@@ -115,22 +153,22 @@ and turns subtitles on/off; the custom renderer obeys that state.
 idlix-app/
 ├── app/
 │   ├── AndroidManifest.xml
-│   ├── assets/tv.css              # 10-foot shell, ad hiding, player, idle, CC
-│   ├── assets/tv.js               # ads, progress, idle, subtitles, focus
-│   ├── res/                       # banner, icons, theme, network config
+│   ├── assets/
+│   │   ├── tv.css              # site player shell: shield, watch layout, CC, idle
+│   │   ├── tv.js               # site player: ads, progress, idle, subtitles, focus
+│   │   └── ui/                 # 3.0 local browse UI (served under the site origin)
+│   │       ├── index.html
+│   │       ├── ui.css
+│   │       └── ui.js
+│   ├── res/                    # banner, icons, theme, network config
 │   └── src/tv/idlix/tv/
-│       ├── MainActivity.java      # WebView, mirrors, ad-block, key handling
-│       ├── NativeBridge.java      # JS ↔ SharedPreferences bridge
-│       ├── ProgressStore.java     # watch history + subtitle offsets
+│       ├── MainActivity.java   # WebView, local-UI interception, handoff, back
+│       ├── NativeBridge.java   # history, pending play, UI ready/back callbacks
+│       ├── ProgressStore.java  # watch history + subtitle offsets
 │       └── Network.java
-├── scripts/
-│   ├── bootstrap-toolchain.sh
-│   ├── build.sh
-│   └── install.sh
-├── docs/
-│   ├── screenshots/
-│   └── verification.md
-└── build/                         # generated, gitignored
+├── scripts/                    # bootstrap, build, install
+├── docs/                       # screenshots + verification
+└── build/                      # generated, gitignored
 ```
 
 ## Notes
@@ -138,9 +176,22 @@ idlix-app/
 - This app is a client for a third-party streaming site; it does not host or
   bundle any content. Use it only on a TV you own and for content you are
   authorized to watch.
+- The site's player page still loads the site's Next.js bundle at playback
+  time. That is intentional: the gate and player are the site's, and the load is
+  covered by the native splash / IDLIX shield. Browsing never loads it.
 - The IDLIX name and logo belong to their owner. The code in this folder is
   covered by the repository’s MIT license.
-- The TV’s own launcher screensaver can still take over after the system’s own
-  idle timeout; the app’s idle screen is shown first while the app is in front.
-- `docs/verification.md` has the actual build/install/adb/CDP outputs used to
-  verify this build.
+- `docs/verification.md` contains the actual build/install/adb outputs used to
+  verify 3.0 on the TV.
+
+## Known limits
+
+- The site's preroll/gate can take 30–60 s before the main stream starts on this
+  TV; the panel shows the clean IDLIX shield during that time, never the ad.
+- An unavailable episode can make the site's player fall back/redirect to a
+  different title (observed once); that is the site's behavior, not the local
+  UI's. Back always returns to the app.
+- Search uses the system TV keyboard. Back closes the keyboard; Down then moves
+  into the results.
+- The TV's own launcher screensaver can still take over after the system idle
+  timeout; the app's idle screen appears first while the app is in front.

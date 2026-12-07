@@ -16,10 +16,21 @@ public final class NativeBridge {
     private final ProgressStore store;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean playerActive = false;
+    private volatile long pendingPlayAt = 0;
+    private volatile Runnable uiReadyCallback;
+    private volatile Runnable playerBackCallback;
 
     public NativeBridge(Activity activity, ProgressStore store) {
         this.activity = activity;
         this.store = store;
+    }
+
+    public void setUiReadyCallback(Runnable callback) {
+        uiReadyCallback = callback;
+    }
+
+    public void setPlayerBackCallback(Runnable callback) {
+        playerBackCallback = callback;
     }
 
     public boolean isPlayerActive() {
@@ -117,8 +128,41 @@ public final class NativeBridge {
         return Network.isOnline(activity);
     }
 
+    /**
+     * Set before the local UI navigates to the site player. tv.js consumes it
+     * after the player page has hydrated and clicks Play once.
+     */
+    @JavascriptInterface
+    public void setPendingPlay(boolean on) {
+        pendingPlayAt = on ? System.currentTimeMillis() : 0;
+    }
+
+    @JavascriptInterface
+    public boolean isPendingPlay() {
+        long at = pendingPlayAt;
+        return at > 0 && System.currentTimeMillis() - at < 45000;
+    }
+
+    @JavascriptInterface
+    public void clearPendingPlay() {
+        pendingPlayAt = 0;
+    }
+
+    @JavascriptInterface
+    public void uiReady() {
+        Runnable callback = uiReadyCallback;
+        if (callback != null) main.post(callback);
+    }
+
+    /** Back from the site player returns to the local UI, not the site detail page. */
+    @JavascriptInterface
+    public void playerClosedByBack() {
+        Runnable callback = playerBackCallback;
+        if (callback != null) main.post(callback);
+    }
+
     @JavascriptInterface
     public String versionName() {
-        return "2.0.0";
+        return "3.0.0";
     }
 }
