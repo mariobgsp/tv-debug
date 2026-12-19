@@ -11,8 +11,8 @@ RAM), but it runs on any Android TV with a modern WebView.
 | | |
 |---|---|
 | Package | `tv.idlix.tv` |
-| Version | 3.0.0 (versionCode 3) |
-| APK | `build/IDLIX-TV-3.0.0.apk` (~98 KB) |
+| Version | 3.0.2 (versionCode 5) |
+| APK | `build/IDLIX-TV-3.0.2.apk` (~98 KB) |
 | Min / target | API 23 / API 34 |
 | Built with | JDK 17, Android SDK 34, `aapt2` + `d8` + `apksigner` (no Gradle/AndroidX) |
 | Runtime | Java 8 + one WebView; local UI is plain HTML/CSS/JS (no framework) |
@@ -27,7 +27,8 @@ own focus code. The D-pad felt stiff even when the player itself was fine.
 3.0 splits the job:
 
 - **Browse locally.** Home, Film, Serial, search, movie/series detail and
-  episode lists are rendered from `z3.idlixku.com/api` by a small local UI. No
+  episode lists are rendered from the site's `/api` (currently
+  `z4.idlixku.com/api`) by a small local UI. No
   React, no Next.js, no ad DOM, no web fonts.
 - **Play on the site.** Pressing Play navigates the same WebView to the real
   `/movie/...` or `/series/.../episode/...` page. The site's Turnstile gate,
@@ -39,11 +40,17 @@ own focus code. The D-pad felt stiff even when the player itself was fine.
   playing audio from the WebView back/forward cache.
 
 The local UI is served under the site origin
-(`https://z3.idlixku.com/__idlix_tv__/`) by `shouldInterceptRequest`, so
+(`https://z4.idlixku.com/__idlix_tv__/`) by `shouldInterceptRequest`, so
 `fetch('/api/...')` is same-origin with the WebView's cookies and user agent.
+The UI's `/api` calls are then proxied in `shouldInterceptRequest`: the
+mirrors answer with a 301 to the current host (z3 → z4) and that redirect
+carries no CORS headers, which made `fetch()` reject with
+“TypeError: Failed to fetch”. The proxy follows redirects natively and
+returns the body as a same-origin response, so the next host move does
+not break browsing again.
 
 ```
-local UI (assets/ui) ── fetch /api ──> z3.idlixku.com/api
+local UI (assets/ui) ── fetch /api ──> proxy ──> z4.idlixku.com/api
         │
         └─ Play ─> site page in the same WebView
                      └─ injected tv.css/tv.js: shield, watch layout,

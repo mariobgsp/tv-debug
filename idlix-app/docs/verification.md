@@ -1,5 +1,86 @@
 # Verification — IDLIX TV
 
+## 3.0.2 (2026-12-19) — "Failed to fetch" fix
+
+Reported on the TV: the local UI loaded but every screen failed with
+`TypeError: Failed to fetch`.
+
+Root cause: the site moved its mirrors. `z3.idlixku.com` (and z1/z2)
+now answer every path, `/api/...` included, with a 301 to
+`z4.idlixku.com`. The 301 carries no `Access-Control-Allow-Origin`, so
+the browser `fetch()` in the local UI — same-origin on z3, then
+redirected cross-origin to z4 — rejects before any JSON arrives.
+Main-frame navigation follows the same 301 fine; only `fetch` breaks.
+
+On the TV's network there is a second layer: XL's DNS resolves
+z1/z2/z3 to `blockpage.xlaxiata.id` (43.173.57.48), whose TLS
+endpoint closes the handshake. From the TV:
+
+```
+$ ping -c1 z3.idlixku.com
+PING blockpage.xlaxiata.id (43.173.57.48)
+$ ping -c1 z4.idlixku.com
+PING z4.idlixku.com (172.67.73.54)   # real Cloudflare, 34-45 ms
+```
+
+So on the TV the stored z3 mirror never reached Cloudflare at all.
+
+Evidence from the laptop on the same ISP:
+
+```
+$ curl -sI https://z3.idlixku.com/api/homepage
+HTTP/2 301
+location: https://z4.idlixku.com/api/homepage
+(no access-control-allow-origin header)
+
+$ curl -s -o /dev/null -w '%{http_code} %{size_download}' https://z4.idlixku.com/api/homepage
+200 99786
+
+# /api/movies, /api/series, /api/search?q=loki, /api/movies/v-2026,
+# /api/series/loki-2021 on z4: all 200 application/json
+```
+
+Reproduced in headless Chromium (fetch of the z3 API URL):
+`FETCH-ERROR TypeError: Failed to fetch` with console line
+"No 'Access-Control-Allow-Origin' header is present".
+
+Fix in 3.0.1/3.0.2 (versionCode 5):
+
+- `MIRRORS[0]` is now `https://z4.idlixku.com`.
+- The local UI's `GET /api/...` requests are proxied in
+  `shouldInterceptRequest`: the app follows redirects itself and
+  returns the body as a same-origin response, so the next mirror move
+  does not break browsing. Only UI-referer API GETs are proxied; the
+  site player keeps calling its own API natively.
+- A landed `.idlixku.com` host now also updates `uiBase`, so the saved
+  mirror and the UI base cannot drift apart after a redirect.
+- `ui.js` maps a network rejection to an Indonesian message instead of
+  showing the browser's raw "Failed to fetch".
+- `mirrorRoot()` maps the dead z1/z2/z3 hosts to `MIRRORS[0]`, so a
+  stored z3 mirror from 3.0.0 cannot poison the next launch.
+
+Build:
+
+```
+$ ./scripts/build.sh
+APK: build/IDLIX-TV-3.0.2.apk (98K)
+sha256: 5d3f01e65b678ea0cff5295079783c5c7d281a0d73f1eeb4dd9eab1f022e6fe1
+package: name='tv.idlix.tv' versionCode='5' versionName='3.0.2'
+```
+
+TV-side result (192.168.0.104, POLYTRON2K):
+
+- 3.0.1 installed over 3.0.0 still failed on the stored z3 mirror:
+  logcat showed the proxy dying with `SSLHandshakeException:
+  connection closed` to the blockpage IP, and the UI showed the new
+  Indonesian error card (proving `ui.js` works).
+- 3.0.2 then installed cleanly (`versionName=3.0.2`,
+  `firstInstallTime` unchanged since 2026-12-06, so watch history
+  survived). Home loaded with hero and Film Pilihan rows in a
+  screenshot, and a cold restart reproduced it with no
+  `api proxy failed` lines in logcat — the proxy to z4 now succeeds
+  from the TV.
+
 ## 3.0 (2026-12-07)
 
 Device: Polytron POLYTRON2K, Android 11, 1280×720, ADB 1.0.41, WebView

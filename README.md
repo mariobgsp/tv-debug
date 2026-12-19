@@ -19,6 +19,8 @@ a powerful debugging interface — turn it off when you are done.
 | `docs/contact-sheet.jpg` | All 30 wallpapers in one preview. |
 | `CREDITS.md` | Photographer, license, and source link for every image. |
 | `idlix-app/` | IDLIX TV 3.0 — light local browse UI (vanilla JS, site API) plus the site player only for playback; ad suppression, continue watching, idle screen and synced subtitles. See [idlix-app/README.md](idlix-app/README.md). |
+| `weather-dream/` | Cuaca TV — an Android TV screensaver with clock, Hijri date, prayer schedule, countdown and AQI, an animated weather icon, and wallpapers that rotate every 30 minutes. See [weather-dream/README.md](weather-dream/README.md). |
+| `docs/tv-profile.md` | Snapshot of the current TV (POLYTRON2K): device, network, settings, launcher config, installed apps, and a checklist to recreate the same setup on a replacement TV. |
 
 ## Requirements
 

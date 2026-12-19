@@ -38,11 +38,14 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Collections;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String[] MIRRORS = {
+            "https://z4.idlixku.com",
             "https://z3.idlixku.com",
             "https://z2.idlixku.com",
             "https://z1.idlixku.com",
@@ -232,6 +235,10 @@ public class MainActivity extends Activity {
                 Uri uri = Uri.parse(url);
                 if (uri.getHost() != null) {
                     store.setLastMirror(uri.getScheme() + "://" + uri.getHost());
+                    String landed = uri.getScheme() + "://" + uri.getHost();
+                    if (landed.toLowerCase(Locale.US).endsWith(".idlixku.com")) {
+                        uiBase = mirrorRoot(landed) + UI_PREFIX;
+                    }
                     for (int i = 0; i < MIRRORS.length; i++) {
                         if (MIRRORS[i].contains(uri.getHost())) {
                             mirrorIndex = i;
@@ -279,6 +286,10 @@ public class MainActivity extends Activity {
                 String host = uri.getHost();
                 if (host != null && isBlockedHost(host.toLowerCase(Locale.US))) {
                     return emptyResponse();
+                }
+                if (isUiApiRequest(uri, request)) {
+                    WebResourceResponse proxied = proxyApiRequest(request);
+                    if (proxied != null) return proxied;
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -695,6 +706,13 @@ public class MainActivity extends Activity {
             // The API lives on the z* hosts; idlix.com/idlixian.com are
             // redirect fronts and would make /api a cross-origin call.
             if (host != null && isSiteUri(uri) && host.toLowerCase(Locale.US).endsWith(".idlixku.com")) {
+                String h = host.toLowerCase(Locale.US);
+                // z1-z3 are dead: they 301 to z4, and XL's DNS on the TV
+                // network resolves them to a blockpage IP whose TLS closes.
+                if (h.equals("z1.idlixku.com") || h.equals("z2.idlixku.com")
+                        || h.equals("z3.idlixku.com")) {
+                    return MIRRORS[0];
+                }
                 return uri.getScheme() + "://" + host;
             }
         } catch (Exception ignored) {
@@ -723,6 +741,87 @@ public class MainActivity extends Activity {
         if (!isSiteUri(uri)) return false;
         String path = uri.getPath();
         return path != null && path.startsWith(UI_PREFIX);
+    }
+
+    private boolean isUiApiRequest(Uri uri, WebResourceRequest request) {
+        if (uri == null || !isSiteUri(uri)) return false;
+        if (!"GET".equalsIgnoreCase(request.getMethod())) return false;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/api/")) return false;
+        try {
+            for (java.util.Map.Entry<String, String> h : request.getRequestHeaders().entrySet()) {
+                if ("Referer".equalsIgnoreCase(h.getKey())
+                        && h.getValue() != null
+                        && h.getValue().contains(UI_PREFIX)) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    // The mirrors now answer /api with a 301 to the current host (z3 -> z4).
+    // That redirect carries no CORS headers, so a browser fetch() following
+    // it cross-origin rejects with "TypeError: Failed to fetch". Following
+    // redirects here and returning the body as same-origin keeps the local
+    // UI working whatever host the site currently fronts.
+    private WebResourceResponse proxyApiRequest(WebResourceRequest request) {
+        String url = request.getUrl().toString();
+        HttpURLConnection conn = null;
+        try {
+            for (int hop = 0; hop <= 5; hop++) {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+                conn.setRequestMethod("GET");
+                for (java.util.Map.Entry<String, String> h : request.getRequestHeaders().entrySet()) {
+                    String key = h.getKey();
+                    if (key == null || h.getValue() == null) continue;
+                    if (key.equalsIgnoreCase("Accept-Encoding")
+                            || key.equalsIgnoreCase("Cookie")
+                            || key.equalsIgnoreCase("Host")
+                            || key.equalsIgnoreCase("Content-Length")) {
+                        continue;
+                    }
+                    conn.setRequestProperty(key, h.getValue());
+                }
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (cookie != null && !cookie.isEmpty()) {
+                    conn.setRequestProperty("Cookie", cookie);
+                }
+                int code = conn.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String location = conn.getHeaderField("Location");
+                    if (location == null || location.isEmpty()) break;
+                    url = new URL(new URL(url), location).toString();
+                    InputStream err = conn.getErrorStream();
+                    if (err != null) err.close();
+                    conn.disconnect();
+                    conn = null;
+                    continue;
+                }
+                String contentType = conn.getContentType();
+                String mime = "application/json";
+                if (contentType != null && !contentType.isEmpty()) {
+                    mime = contentType.split(";", 2)[0].trim();
+                }
+                InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                if (in == null) in = new ByteArrayInputStream(new byte[0]);
+                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                headers.put("Access-Control-Allow-Origin", "*");
+                headers.put("Cache-Control", "no-store");
+                String reason = conn.getResponseMessage();
+                return new WebResourceResponse(mime, "utf-8", code,
+                        reason == null || reason.isEmpty() ? "OK" : reason, headers, in);
+            }
+        } catch (Exception e) {
+            android.util.Log.e("IDLIX-TV", "api proxy failed for " + url, e);
+            if (conn != null) conn.disconnect();
+            return null;
+        }
+        return null;
     }
 
     private WebResourceResponse serveUiAsset(Uri uri) {

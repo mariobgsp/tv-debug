@@ -123,6 +123,11 @@
         if (key) cacheWrite(key, data);
         return data;
       });
+    }).catch(function (e) {
+      if (e && e.message && (e.message.indexOf('HTTP ') === 0 || e.message === 'Respons API tidak valid')) {
+        throw e;
+      }
+      throw new Error('Server IDLIX tidak bisa dihubungi. Periksa koneksi internet TV, lalu coba lagi.');
     });
   }
 
